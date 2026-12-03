@@ -20,17 +20,27 @@ async function importStock(req, res) {
   const { productId, quantity, notes } = req.body;
   if (!storeId) throw httpError('storeId is required');
   if (!productId || !Number.isInteger(quantity) || quantity <= 0) throw httpError('productId and a positive integer quantity are required');
-  await db.query(
-    `INSERT INTO inventory (store_id, product_id, quantity) VALUES ($1, $2, $3)
-     ON CONFLICT (store_id, product_id) DO UPDATE SET quantity = inventory.quantity + EXCLUDED.quantity, updated_at = NOW()`,
-    [storeId, productId, quantity]
-  );
-  await db.query(
-    `INSERT INTO inventory_transactions (transaction_type, product_id, quantity, to_store_id, performed_by, notes)
-     VALUES ('IMPORT', $1, $2, $3, $4, $5)`,
-    [productId, quantity, storeId, req.user.id, notes || null]
-  );
-  res.status(201).json({ message: 'Stock imported' });
+  const client = await db.getClient();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `INSERT INTO inventory (store_id, product_id, quantity) VALUES ($1, $2, $3)
+       ON CONFLICT (store_id, product_id) DO UPDATE SET quantity = inventory.quantity + EXCLUDED.quantity, updated_at = NOW()`,
+      [storeId, productId, quantity]
+    );
+    await client.query(
+      `INSERT INTO inventory_transactions (transaction_type, product_id, quantity, to_store_id, performed_by, notes)
+       VALUES ('IMPORT', $1, $2, $3, $4, $5)`,
+      [productId, quantity, storeId, req.user.id, notes || null]
+    );
+    await client.query('COMMIT');
+    res.status(201).json({ message: 'Stock imported' });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function exportStock(req, res) {
@@ -43,7 +53,8 @@ async function exportStock(req, res) {
     await client.query('BEGIN');
     const stock = await client.query('SELECT quantity FROM inventory WHERE store_id = $1 AND product_id = $2 FOR UPDATE', [fromStoreId, productId]);
     if (!stock.rows[0] || stock.rows[0].quantity < quantity) throw httpError('Insufficient stock', 400);
-    await client.query('UPDATE inventory SET quantity = quantity - $1, updated_at = NOW() WHERE store_id = $2 AND product_id = $3', [quantity, fromStoreId, productId]);
+    const decResult = await client.query('UPDATE inventory SET quantity = quantity - $1, updated_at = NOW() WHERE store_id = $2 AND product_id = $3', [quantity, fromStoreId, productId]);
+    if (decResult.rowCount === 0) throw httpError('Failed to decrease stock in source store');
     await client.query(
       `INSERT INTO inventory (store_id, product_id, quantity) VALUES ($1, $2, $3)
        ON CONFLICT (store_id, product_id) DO UPDATE SET quantity = inventory.quantity + EXCLUDED.quantity, updated_at = NOW()`,
@@ -78,7 +89,7 @@ async function updateStock(req, res) {
      RETURNING store_id, product_id, quantity`,
     [quantity, storeId, productId]
   );
-  if (!result.rows[0]) throw httpError('Shoe is not stocked in this store', 404);
+  if (result.rowCount === 0) throw httpError('Shoe is not stocked in this store', 404);
   res.json(result.rows[0]);
 }
 

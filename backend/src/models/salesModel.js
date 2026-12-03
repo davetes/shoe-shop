@@ -26,10 +26,11 @@ async function createSale({ storeId, cashierId, paymentMethod, items }) {
       [storeId, cashierId, paymentMethod, total]
     );
     for (const item of lockedItems) {
-      await client.query(
+      const invResult = await client.query(
         'UPDATE inventory SET quantity = quantity - $1, updated_at = NOW() WHERE store_id = $2 AND product_id = $3',
         [item.quantity, storeId, item.productId]
       );
+      if (invResult.rowCount === 0) throw httpError(`Failed to update inventory for product ${item.productId}`);
       await client.query(
         'INSERT INTO sale_items (sale_id, product_id, quantity, unit_price) VALUES ($1, $2, $3, $4)',
         [sale.rows[0].id, item.productId, item.quantity, item.unitPrice]
