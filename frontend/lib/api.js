@@ -5,7 +5,10 @@ const api = axios.create({ baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://l
 api.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('token');
-    if (token) config.headers.Authorization = `Bearer ${token}`;
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+      config.sessionToken = token;
+    }
   }
   return config;
 });
@@ -13,7 +16,14 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (typeof window !== 'undefined' && error.response?.status === 401) {
+    const requestToken = error.config?.sessionToken;
+    const currentToken = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+    if (
+      typeof window !== 'undefined' &&
+      error.response?.status === 401 &&
+      requestToken &&
+      (!currentToken || requestToken === currentToken)
+    ) {
       clearSession();
       if (window.location.pathname !== '/login') window.location.assign('/login');
     }
