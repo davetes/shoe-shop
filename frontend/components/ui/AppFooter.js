@@ -22,9 +22,9 @@ export default function AppFooter() {
         >
           <a
             className="transition-colors hover:text-slate-900"
-            href="mailto:tatarinet@gmail.com"
+            href="mailto:tattarinet@gmail.com"
           >
-            tatarinet@gmail.com
+            tattarinet@gmail.com
           </a>
           <a
             className="transition-colors hover:text-slate-900"

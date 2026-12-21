@@ -6,13 +6,14 @@ import { clearSession, getUser } from '../../lib/auth';
 import { useLanguage } from '../../lib/language';
 import api from '../../lib/api';
 import LanguageSelector from '../ui/LanguageSelector';
-import { Bell } from 'lucide-react';
+import { Bell, UserRound } from 'lucide-react';
 
 const links = [
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/dashboard/inventory', label: 'Store' },
   { href: '/dashboard/cashiers', label: 'Cashiers' },
   { href: '/dashboard/alerts', label: 'Stock alerts' },
+  { href: '/dashboard/account', label: 'Account settings', icon: UserRound },
 ];
 
 export default function AdminNav() {
@@ -171,6 +172,7 @@ export default function AdminNav() {
 
 function NavLink({ link, active, alertCount = 0, onNavigate }) {
   const { t } = useLanguage();
+  const Icon = link.icon;
 
   return (
     <button
@@ -182,6 +184,7 @@ function NavLink({ link, active, alertCount = 0, onNavigate }) {
         }`}
       onClick={onNavigate}
     >
+        {Icon && <Icon className="mr-1.5 inline-block h-4 w-4 align-[-2px]" aria-hidden="true" />}
       {t(link.label)}
       {alertCount > 0 && (
         <span

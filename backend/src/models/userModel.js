@@ -48,6 +48,21 @@ async function updateCashier({ id, fullName, username, passwordHash }) {
   }
 }
 
+async function updateOwnerAccount({ id, username, passwordHash }) {
+  try {
+    const result = await db.query(
+      `UPDATE users
+       SET username = $1, password_hash = COALESCE($2, password_hash)
+       WHERE id = $3 AND role = 'OWNER'
+       RETURNING id, full_name, username, role, store_id`,
+      [username, passwordHash, id]
+    );
+    return result.rows[0];
+  } catch (error) {
+    throwUsernameConflict(error);
+  }
+}
+
 function throwUsernameConflict(error) {
   if (error.code === '23505' && ['users_username_lower_unique', 'users_username_unique'].includes(error.constraint)) {
     throw httpError('Username is already in use', 409);
@@ -55,4 +70,4 @@ function throwUsernameConflict(error) {
   throw error;
 }
 
-module.exports = { listCashiers, createCashier, updateCashierPassword, updateCashier };
+module.exports = { listCashiers, createCashier, updateCashierPassword, updateCashier, updateOwnerAccount };
